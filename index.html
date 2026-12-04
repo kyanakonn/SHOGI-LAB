@@ -56,7 +56,7 @@ main{max-width:1220px;margin:22px auto;padding:0 16px}
 <div class="handrow"><span>先手の持ち駒</span><strong>なし</strong></div>
 </div>
 <div class="controls"><button class="btn" id="reset">初期局面に戻す</button><button class="btn" id="flip">盤面反転</button><button class="btn" id="undo" disabled>一手戻す</button><button class="btn primary" id="analyze">局面を解析</button></div>
-<div class="notice">現在は画面・操作設計の初期プロトタイプです。合法手判定、成り・打ち、王手判定、AIエンジンは次の実装工程で接続します。</div>
+<div class="notice">盤面操作・合法手判定・成り・持ち駒・棋譜連携はまだ未実装です。現在はエンジンの起動と初期局面の解析接続を確認できます。</div>
 </div>
 <div class="panel">
 <h2>対局設定</h2>
@@ -71,7 +71,7 @@ main{max-width:1220px;margin:22px auto;padding:0 16px}
 </div>
 </section>
 <section id="analysis" class="tabview">
-<div class="layout"><div class="panel"><h2>AI局面解析</h2><div class="info">選択した局面について、候補手・評価値・読み筋・形勢判断を表示する画面です。</div><div class="field"><label>解析深度・思考時間</label><select id="analysisTime"><option value="500">短め（0.5秒）</option><option value="1200" selected>標準（1.2秒）</option><option value="3000">深め（3秒）</option><option value="6000">じっくり（6秒）</option></select></div><div class="field"><label>候補手の表示数</label><select><option>3手</option><option>5手</option><option>10手</option></select></div><button class="btn primary" id="analysisStart">現在局面をAI解析</button><div class="notice" id="engineNotice">先に「AIエンジン接続」を押してください。現在のプロトタイプでは初期局面SFENを解析します。盤面操作・棋譜からの局面反映は次工程です。</div><div class="info" id="engineOutput" style="margin-top:12px;white-space:pre-wrap">解析結果はここに表示されます。</div></div>
+<div class="layout"><div class="panel"><h2>AI局面解析</h2><div class="info">選択した局面について、候補手・評価値・読み筋・形勢判断を表示する画面です。</div><div class="field"><label>解析深度・思考時間</label><select id="analysisTime"><option value="500">短め（0.5秒）</option><option value="1200" selected>標準（1.2秒）</option><option value="3000">深め（3秒）</option><option value="6000">じっくり（6秒）</option></select></div><div class="field"><label>候補手の表示数</label><select><option>3手</option><option>5手</option><option>10手</option></select></div><button class="btn primary" id="analysisStart">現在局面をAI解析</button><div class="notice" id="engineNotice">先に「AIエンジン接続」を押してください。現在の解析対象は初期局面です。</div><div class="info" id="engineOutput" style="margin-top:12px;white-space:pre-wrap">解析結果はここに表示されます。</div></div>
 <div class="panel"><h2>形勢グラフ</h2><div class="graph">AIエンジン接続後、各手の評価値を時系列で描画します。</div><h2 style="margin-top:18px">推奨手・読み筋</h2><div class="info">推奨手、評価値、読み筋、最善手・好手・疑問手などの判定をここに表示します。</div></div></div>
 </section>
 <section id="strategy" class="tabview">
@@ -129,7 +129,7 @@ hintEnabled.onchange=e=>setHint(e.target.checked);hintPageToggle.onchange=e=>set
 document.getElementById('mode').onchange=e=>{document.getElementById('hintToggleWrap').style.opacity=e.target.value==='人間 vs 人間'?'1':'.65'};
 document.getElementById('saveHints').onclick=()=>{let val=id=>document.getElementById(id).value;document.getElementById('hintSummary').textContent='保存内容：先手［'+val('senteLevel')+'／'+val('senteStyle')+'／'+val('senteCastle')+'］、後手［'+val('goteLevel')+'／'+val('goteStyle')+'／'+val('goteCastle')+'］。ヒントAI '+(hintEnabled.checked?'ON':'OFF')+'。実際の推奨手はエンジン接続後に表示されます。'};
 document.getElementById('analyze').onclick=()=>{document.querySelector('[data-tab="analysis"]').click()};
-document.getElementById('analysisStart').onclick=()=>alert('解析エンジンは次の開発工程で接続します。');
+
 
 // Save user preferences on this device (Safari/iPad local storage).
 (() => {
@@ -149,9 +149,8 @@ document.getElementById('analysisStart').onclick=()=>alert('解析エンジン�
 </script>
 
 <script>
-// YaneuraOu WASM / USI browser adapter. Engine assets are copied into /engine by npm postinstall.
+// YaneuraOu WASM / USI browser adapter.
 (() => {
-  const START_SFEN = 'lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1';
   const badge = document.getElementById('engineBadge');
   const connectButton = document.getElementById('connectEngine');
   const output = document.getElementById('engineOutput');
@@ -159,99 +158,147 @@ document.getElementById('analysisStart').onclick=()=>alert('解析エンジン�
   const analyzeButton = document.getElementById('analysisStart');
   let engine = null;
   let readyPromise = null;
-  let messageListeners = new Set();
+  const listeners = new Set();
   let searching = false;
 
-  function setStatus(text, ok=false) {
-    badge.textContent = text;
+  const setStatus = (label, ok=false) => {
+    badge.textContent = label;
     badge.style.borderColor = ok ? '#5b9b75' : '#52647d';
     badge.style.color = ok ? '#d5f5df' : '#d8e2f0';
-  }
-  function loadScript(src) {
+  };
+  const send = command => engine.postMessage(command);
+
+  function waitFor(prefix, command, timeout=30000) {
     return new Promise((resolve,reject) => {
-      if (document.querySelector('script[data-yaneuraou="1"]')) return resolve();
-      const tag=document.createElement('script'); tag.src=src; tag.dataset.yaneuraou='1';
-      tag.onload=resolve; tag.onerror=()=>reject(new Error('エンジンJavaScriptを読み込めません: '+src));
-      document.head.appendChild(tag);
+      const listener = line => {
+        if (line.startsWith(prefix)) {
+          clearTimeout(timer);
+          listeners.delete(listener);
+          resolve(line);
+        }
+      };
+      const timer = setTimeout(() => {
+        listeners.delete(listener);
+        reject(new Error(`USI応答「${prefix}」がタイムアウトしました。`));
+      }, timeout);
+      listeners.add(listener);
+      send(command);
     });
   }
-  function waitFor(prefix, command, timeout=20000) {
-    return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{messageListeners.delete(listener);reject(new Error(prefix+' の応答がタイムアウトしました'));},timeout);
-      const listener=line=>{if(line.startsWith(prefix)){clearTimeout(timer);messageListeners.delete(listener);resolve(line);}};
-      messageListeners.add(listener); engine.postMessage(command);
+
+  function loadEngineScript() {
+    return new Promise((resolve,reject) => {
+      if (typeof window.YaneuraOu_K_P === 'function') return resolve();
+      const old = document.querySelector('script[data-yaneuraou="1"]');
+      if (old) old.remove();
+      const script = document.createElement('script');
+      script.src = '/engine/yaneuraou.k-p.js';
+      script.dataset.yaneuraou = '1';
+      script.onload = () => typeof window.YaneuraOu_K_P === 'function'
+        ? resolve()
+        : reject(new Error('エンジンの起動関数 YaneuraOu_K_P が公開されていません。配信されたJSファイルが正しいか確認してください。'));
+      script.onerror = () => reject(new Error('エンジンJavaScriptを読み込めません。/engine/yaneuraou.k-p.js の公開状態を確認してください。'));
+      document.head.appendChild(script);
     });
   }
+
   async function connect() {
     if (readyPromise) return readyPromise;
-    readyPromise=(async()=>{
-      if (!window.crossOriginIsolated || typeof SharedArrayBuffer==='undefined') {
-        throw new Error('このブラウザでは共有メモリが有効になっていません。HTTPS配信とCOOP/COEPヘッダーが必要です。Safariを最新版に更新して再読み込みしてください。');
+    readyPromise = (async () => {
+      if (!window.isSecureContext) throw new Error('HTTPSで開いてください。安全な接続が必要です。');
+      if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined') {
+        throw new Error('共有メモリが無効です。VercelのCOOP/COEPヘッダーを確認し、URLを再読み込みしてください。');
       }
-      setStatus('エンジン読込中…'); connectButton.disabled=true;
-      await loadScript('/engine/yaneuraou.k-p.js');
-      if (typeof window.YaneuraOu_K_P !== 'function') throw new Error('YaneuraOu_K_P が見つかりません。npm installを再実行してください。');
-      engine=await window.YaneuraOu_K_P({
-        locateFile:(file)=>'/engine/'+file,
-        mainScriptUrlOrBlob:'/engine/yaneuraou.k-p.js'
+      if (!('WebAssembly' in window)) throw new Error('このブラウザはWebAssemblyに対応していません。');
+      setStatus('エンジン読込中…');
+      connectButton.disabled = true;
+      notice.textContent = 'エンジンファイルを読み込んでいます…';
+      await loadEngineScript();
+      engine = await window.YaneuraOu_K_P({
+        locateFile: file => '/engine/' + file,
+        mainScriptUrlOrBlob: '/engine/yaneuraou.k-p.js'
       });
-      engine.addMessageListener(line=>{
-        for(const listener of [...messageListeners]) listener(line);
+      if (!engine || typeof engine.addMessageListener !== 'function' || typeof engine.postMessage !== 'function') {
+        throw new Error('エンジン初期化結果が想定と異なります。');
+      }
+      engine.addMessageListener(line => {
+        for (const listener of [...listeners]) listener(line);
       });
-      await waitFor('usiok','usi',20000);
-      const threads=Math.max(1,Math.min(2,(navigator.hardwareConcurrency||2)-1));
-      engine.postMessage('setoption name USI_Hash value 32');
-      engine.postMessage('setoption name Threads value '+threads);
-      await waitFor('readyok','isready',60000);
-      engine.postMessage('usinewgame');
-      setStatus('やねうら王 接続済み',true);
-      notice.textContent='エンジン接続済み。iPadのメモリ負荷を抑える設定で起動しました。現在は初期局面SFENを解析します。';
-      output.textContent='エンジン準備完了。解析を開始できます。';
-      connectButton.textContent='接続済み';
+      const usiok = await waitFor('usiok', 'usi', 45000);
+      const threadOption = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1));
+      send('setoption name USI_Hash value 32');
+      send('setoption name Threads value ' + threadOption);
+      send('setoption name PvInterval value 0');
+      await waitFor('readyok', 'isready', 90000);
+      send('usinewgame');
+      setStatus('やねうら王 接続済み', true);
+      connectButton.textContent = '接続済み';
+      connectButton.disabled = true;
+      notice.textContent = 'エンジンの初期化に成功しました。初期局面の解析を実行できます。';
+      output.textContent = '接続成功\n' + usiok + '\nThreads: ' + threadOption + ' / Hash: 32MB';
       return true;
-    })().catch(err=>{
-      readyPromise=null; engine=null; setStatus('接続失敗');
-      notice.textContent=err.message; connectButton.disabled=false; throw err;
+    })().catch(error => {
+      readyPromise = null;
+      engine = null;
+      setStatus('接続失敗');
+      connectButton.disabled = false;
+      notice.textContent = error.message;
+      output.textContent = '接続エラー：' + error.message;
+      throw error;
     });
     return readyPromise;
   }
+
   function parseInfo(line) {
-    const depth=+(line.match(/\bdepth (\d+)/)||[])[1]||0;
-    const nodes=+(line.match(/\bnodes (\d+)/)||[])[1]||0;
-    const cp=(line.match(/\bscore cp (-?\d+)/)||[])[1];
-    const mate=(line.match(/\bscore mate (-?\d+)/)||[])[1];
-    const pv=(line.match(/\bpv (.+)$/)||[])[1]||'';
-    return {depth,nodes,score:cp!==undefined?(Number(cp)/100).toFixed(2)+'歩':mate!==undefined?'詰み '+mate+'手':'—',pv};
+    const get = pattern => (line.match(pattern) || [])[1];
+    const depth = Number(get(/\bdepth (\d+)/)) || 0;
+    const nodes = Number(get(/\bnodes (\d+)/)) || 0;
+    const cp = get(/\bscore cp (-?\d+)/);
+    const mate = get(/\bscore mate (-?\d+)/);
+    const pv = get(/\bpv (.+)$/) || '';
+    return { depth, nodes, score: cp !== undefined ? (Number(cp)/100).toFixed(2)+'歩' : mate !== undefined ? '詰み '+mate+'手' : '—', pv };
   }
+
   async function analyze() {
+    if (searching) return;
     try {
-      if(searching) return;
-      await connect(); searching=true; analyzeButton.disabled=true;
-      output.textContent='解析中…';
-      const ms=Number(document.getElementById('analysisTime').value||1200);
-      let latest=null;
-      await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>{messageListeners.delete(listener);reject(new Error('探索がタイムアウトしました'));},ms+30000);
-        const listener=line=>{
-          if(line.startsWith('info ')&&!line.startsWith('info string')){
-            latest=parseInfo(line);
-            output.textContent='解析中\n深さ：'+latest.depth+'\n評価値：'+latest.score+'\n探索局面数：'+latest.nodes.toLocaleString()+'\n読み筋：'+(latest.pv||'取得中');
-          } else if(line.startsWith('bestmove ')){
-            clearTimeout(timer);messageListeners.delete(listener);
-            const best=line.split(/\s+/)[1];
-            output.textContent='解析完了\n推奨手（USI）：'+best+'\n深さ：'+(latest?.depth||'—')+'\n評価値：'+(latest?.score||'—')+'\n探索局面数：'+(latest?.nodes||0).toLocaleString()+'\n読み筋：'+(latest?.pv||best);
+      await connect();
+      searching = true;
+      analyzeButton.disabled = true;
+      output.textContent = '初期局面を解析中…';
+      const ms = Number(document.getElementById('analysisTime').value || 1200);
+      let latest = null;
+      await new Promise((resolve,reject) => {
+        const timer = setTimeout(() => {
+          listeners.delete(listener);
+          reject(new Error('探索がタイムアウトしました。'));
+        }, ms + 60000);
+        const listener = line => {
+          if (line.startsWith('info ') && !line.startsWith('info string')) {
+            latest = parseInfo(line);
+            output.textContent = '解析中\n深さ：'+latest.depth+'\n評価値：'+latest.score+'\n探索局面数：'+latest.nodes.toLocaleString()+'\n読み筋：'+(latest.pv || '取得中');
+          } else if (line.startsWith('bestmove ')) {
+            clearTimeout(timer);
+            listeners.delete(listener);
+            const best = line.split(/\s+/)[1] || '—';
+            output.textContent = '解析完了\n推奨手（USI）：'+best+'\n深さ：'+(latest?.depth || '—')+'\n評価値：'+(latest?.score || '—')+'\n探索局面数：'+(latest?.nodes || 0).toLocaleString()+'\n読み筋：'+(latest?.pv || best);
             resolve();
           }
         };
-        messageListeners.add(listener);
-        engine.postMessage('position sfen '+START_SFEN);
-        engine.postMessage('go movetime '+ms);
+        listeners.add(listener);
+        send('position startpos');
+        send('go movetime ' + ms);
       });
-    } catch(err) { output.textContent='解析エラー：'+err.message; }
-    finally { searching=false; analyzeButton.disabled=false; }
+    } catch (error) {
+      output.textContent = '解析エラー：' + error.message;
+    } finally {
+      searching = false;
+      analyzeButton.disabled = false;
+    }
   }
-  connectButton.addEventListener('click',()=>connect().catch(()=>{}));
-  analyzeButton.addEventListener('click',analyze);
+
+  connectButton.addEventListener('click', () => connect().catch(() => {}));
+  analyzeButton.addEventListener('click', analyze);
 })();
 </script>
 

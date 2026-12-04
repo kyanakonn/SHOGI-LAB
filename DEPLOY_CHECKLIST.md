@@ -1,12 +1,15 @@
-# 公開前・公開後チェックリスト
+# SHOGI LAB v0.7 engine connection update checklist
 
-- [ ] `shogi_lab_engine_project` の中身をGitHubリポジトリのルートへ登録
-- [ ] リポジトリに `package.json` / `scripts/copy-engine.mjs` / `index.html` がある
-- [ ] VercelまたはNetlifyでNode.js 20以上を使用
-- [ ] ビルドログで `YaneuraOu WASM engine copied to ./engine` を確認
-- [ ] HTTPSの公開URLを発行
-- [ ] レスポンスヘッダーにCOOP `same-origin` がある
-- [ ] レスポンスヘッダーにCOEP `require-corp` がある
-- [ ] iPad Safariで開き、AIエンジン接続を実行
-- [ ] AI解析で `bestmove` が返ることを確認
-- [ ] Safariの共有メニューからホーム画面追加を確認（任意）
+- [ ] GitHub repository root contains `index.html`, `package.json`, `copy-engine.mjs`, `vercel.json`, and `_headers`.
+- [ ] Vercel Root Directory points to that directory.
+- [ ] Vercel Node.js runtime is 20.x (also pinned by package.json engines).
+- [ ] Build command: `npm run build`; Output Directory: `.`.
+- [ ] Build log shows `YaneuraOu runtime copied to ./engine`.
+- [ ] Deployment response includes COOP `same-origin` and COEP `require-corp`.
+- [ ] Open the HTTPS site and press `AIエンジン接続`.
+- [ ] Badge changes to `やねうら王 接続済み` only after both `usiok` and `readyok` are received.
+- [ ] Press `現在局面をAI解析`; current supported test position is the standard starting position.
+
+## Known limitation
+
+The YaneuraOu WASM package README lists Chrome and Firefox as supported browsers; Safari is not listed. iPad Safari compatibility therefore remains unverified. Board move legality, promotion, drops, hands, kifu synchronization, and position-to-SFEN conversion are not yet implemented in this version.

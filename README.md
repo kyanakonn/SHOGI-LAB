@@ -7,7 +7,7 @@
 
 ### 1. GitHubにプロジェクトを置く
 1. ZIPを展開します。
-2. `shogi_lab_engine_project` フォルダの**中身**（`index.html`、`package.json`、`vercel.json`、`scripts/` など）をGitHubリポジトリの最上位に置きます。親フォルダごと入れ子にしないでください。
+2. `shogi_lab_engine_project` フォルダの**中身**（`index.html`、`package.json`、`vercel.json`、`copy-engine.mjs` など）をGitHubリポジトリの最上位に置きます。親フォルダごと入れ子にしないでください。
 3. エンジン本体の `engine/` と `node_modules/` はアップロード不要です。ビルド時に取得・配置されます。
 4. エンジンのライセンス表示を含め、公開リポジトリにソースを保持してください。
 
@@ -19,7 +19,7 @@
 5. Deployを実行します。
 6. 発行された `https://....vercel.app` のURLをiPadのSafariで開きます。
 
-`vercel.json` に必要なCOOP/COEPレスポンスヘッダーを設定済みです。Node.js 20以上でビルドします。
+`vercel.json` に必要なCOOP/COEPレスポンスヘッダーを設定済みです。Node.js 20.xでビルドします。ビルド時にnpmパッケージの `lib/` 内にある実行ファイル一式を `engine/` にコピーします。
 
 ## Netlifyを使う場合
 1. 同じGitHubリポジトリをNetlifyの **Add new site → Import an existing project** から選びます。
@@ -43,8 +43,8 @@
 
 ## 重要な注意
 - このプロジェクトをこちらからVercel/GitHubへログインして公開することはできません。アカウント接続とDeploy操作は利用者側で行う必要があります。公開後のURLを共有してもらえれば、ヘッダー・読み込み状況の確認方法を案内できます。
-- iPad実機でのエンジン起動テストはまだ完了していません。公開URLで `crossOriginIsolated` と `SharedArrayBuffer` が有効になること、エンジンWASMが読み込まれることを実機で確認する必要があります。
-- 現段階の盤面は見た目のプロトタイプです。合法手生成、成り、持ち駒、王手判定、棋譜との同期、実際の対局進行、各陣営のヒントAIは未実装です。AI解析は初期局面SFENを対象とする接続テスト段階です。
+- iPad実機でのエンジン起動テストはまだ完了していません。パッケージの公開READMEが対応ブラウザとして明記しているのはChromeとFirefoxで、Safariは記載されていません。iPad Safariでの動作は保証できないため、接続ボタンで失敗した場合はエラー文を共有してください。公開URLで `crossOriginIsolated` と `SharedArrayBuffer` が有効になること、エンジンWASMが読み込まれることを実機で確認する必要があります。
+- 現段階の盤面は見た目のプロトタイプです。合法手生成、成り、持ち駒、王手判定、棋譜との同期、実際の対局進行、各陣営のヒントAIは未実装です。AI解析は初期局面（position startpos）を対象とする接続テスト段階です。接続処理はUSIの `usi` → `usiok`、`isready` → `readyok` を待ってから完了表示します。
 - iPadのメモリ制約を考慮してスレッド数は最大2、USI Hashは32MBです。端末やOSによって動作・速度は異なります。
 - `@mizarjp/yaneuraou.k-p` はGPLv3系ライセンスのソフトウェアです。公開・再配布時は依存パッケージに含まれるライセンス・著作権表示とGPLの条件を確認し、対応ソースを公開してください。
 

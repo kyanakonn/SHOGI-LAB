@@ -5,14 +5,14 @@
   "description": "SHOGI LAB hosted web app for iPad Safari and desktop browsers",
   "license": "GPL-3.0-only",
   "scripts": {
-    "postinstall": "node scripts/copy-engine.mjs",
-    "build": "node scripts/copy-engine.mjs",
+    "postinstall": "node copy-engine.mjs",
+    "build": "node copy-engine.mjs",
     "dev": "node server.mjs"
   },
   "dependencies": {
     "@mizarjp/yaneuraou.k-p": "7.6.3-alpha.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": "20.x"
   }
 }
