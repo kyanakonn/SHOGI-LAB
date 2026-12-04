@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17263d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>SHOGI LAB - 将棋対局・研究</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#202633;--muted:#6b7280;--line:#e4e8ef;--accent:#315c9b;--gold:#d5a84b;--board:#e9c987;--board2:#f2dca8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button,select,input{font:inherit}button,.cell{touch-action:manipulation}body{margin:0; padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+header{background:#17263d;color:#fff;padding:16px max(18px,calc((100vw - 1220px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:22px;font-weight:800;letter-spacing:.08em}.brand small{display:block;font-size:10px;letter-spacing:.15em;color:#b9c8dc;font-weight:500}
+.status{font-size:12px;color:#d8e2f0;border:1px solid #52647d;border-radius:20px;padding:6px 10px}
+nav{display:flex;gap:6px;overflow:auto;padding:10px max(12px,calc((100vw - 1220px)/2));background:#fff;border-bottom:1px solid var(--line)}
+nav button{min-height:44px;border:0;background:transparent;padding:10px 14px;border-radius:8px;color:#536071;white-space:nowrap;font-weight:650;cursor:pointer}
+nav button.active{background:#eaf0f8;color:var(--accent)}
+main{max-width:1220px;margin:22px auto;padding:0 16px}
+.layout{display:grid;grid-template-columns:minmax(320px,1.05fr) minmax(300px,.95fr);gap:18px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 3px 12px #1b2b4410}
+.panel h2{font-size:16px;margin:0 0 14px}.sub{font-size:12px;color:var(--muted)}
+.board-wrap{max-width:590px;margin:auto}.board-top,.board-bottom{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);padding:7px 2px}
+.board{display:grid;grid-template-columns:repeat(9,1fr);border:2px solid #8a642e;aspect-ratio:1/1;background:var(--board)}
+.cell{display:flex;align-items:center;justify-content:center;position:relative;border:1px solid #b18a4b;background:var(--board2);font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-size:clamp(20px,4vw,38px);font-weight:700;line-height:1;cursor:pointer;user-select:none}
+.cell:nth-child(odd){background:var(--board)}.piece{display:inline-block;transform:scaleX(.88);color:#262018;text-shadow:0 1px #fff8}.piece.gote{transform:rotate(180deg) scaleX(.88)}.cell.selected{background:#f6e47c!important;box-shadow:inset 0 0 0 3px #c18d24}.coord{position:absolute;font:9px system-ui;color:#765b30;right:3px;top:2px}
+.handrow{display:flex;justify-content:space-between;gap:10px;margin-top:10px;padding:9px 11px;border-radius:8px;background:#f7f8fa;font-size:13px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.btn{min-height:44px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 12px;font-weight:650;cursor:pointer}.btn.primary{background:var(--accent);color:white;border-color:var(--accent)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.field{margin:12px 0}.field label{display:flex;justify-content:space-between;font-size:13px;font-weight:650;margin-bottom:6px}.field select,.field input[type=range]{width:100%}.field select{padding:9px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chip{min-height:40px;border:1px solid var(--line);background:#fff;padding:7px 10px;border-radius:20px;font-size:12px;cursor:pointer}.chip.on{background:#eaf0f8;border-color:#9bb4d5;color:#244e85}
+.info{background:#f6f8fb;border-radius:9px;padding:11px;font-size:12px;line-height:1.7;color:#526071}
+.moves{height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px}.move{display:grid;grid-template-columns:35px 1fr 1fr;padding:5px;border-bottom:1px solid #f0f1f4}.move:last-child{border:0}
+.graph{height:120px;display:flex;align-items:center;justify-content:center;background:linear-gradient(to bottom,#f7f9fc 49.5%,#e9edf3 50%,#f7f9fc 50.5%);border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px;text-align:center;padding:10px}
+.notice{margin-top:14px;border-left:3px solid var(--gold);padding:9px 12px;background:#fffbf1;color:#6e5a2c;font-size:12px;line-height:1.6}
+.tabview{display:none}.tabview.show{display:block}
+@media(max-width:900px){.layout{grid-template-columns:1fr}main{margin:12px auto;padding:0 10px}.panel{padding:13px}.board-wrap{width:min(100%, min(590px, calc(100vw - 54px)))}}
+@media(max-width:600px){header{padding:12px 12px;align-items:flex-start;flex-wrap:wrap}.brand{font-size:19px}nav{padding:8px;gap:3px}nav button{padding:9px 11px;font-size:13px}main{padding:0 8px}.cell{font-size:clamp(17px,6vw,30px)}.coord{font-size:8px}.controls .btn{flex:1 1 auto}.handrow{font-size:12px}}
+@media (orientation:landscape) and (max-height:600px){header{padding-top:7px;padding-bottom:7px}main{margin:8px auto}.board-wrap{max-width:min(56vh,520px)}}
+</style>
+</head>
+<body>
+<header><div class="brand">SHOGI LAB<small>PLAY · ANALYZE · LEARN</small></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="status" id="engineBadge">エンジン未接続</span><button class="btn" id="connectEngine" style="padding:7px 10px">AIエンジン接続</button></div></header>
+<nav>
+<button class="active" data-tab="play">対局</button><button data-tab="analysis">AI解析</button><button data-tab="hints">ヒントAI設定</button><button data-tab="strategy">AI戦法設定</button><button data-tab="kifu">棋譜</button>
+</nav>
+<main>
+<section id="play" class="tabview show">
+<div class="layout">
+<div class="panel">
+<h2>対局盤</h2><div class="board-wrap">
+<div class="board-top"><span>後手</span><span>△ AI（設定準備中）</span></div>
+<div id="board" class="board" aria-label="将棋盤"></div>
+<div class="board-bottom"><span>▲ あなた</span><span>先手</span></div>
+<div class="handrow"><span>後手の持ち駒</span><strong>なし</strong></div>
+<div class="handrow"><span>先手の持ち駒</span><strong>なし</strong></div>
+</div>
+<div class="controls"><button class="btn" id="reset">初期局面に戻す</button><button class="btn" id="flip">盤面反転</button><button class="btn" id="undo" disabled>一手戻す</button><button class="btn primary" id="analyze">局面を解析</button></div>
+<div class="notice">現在は画面・操作設計の初期プロトタイプです。合法手判定、成り・打ち、王手判定、AIエンジンは次の実装工程で接続します。</div>
+</div>
+<div class="panel">
+<h2>対局設定</h2>
+<div class="field"><label>対局モード</label><select id="mode"><option>人間 vs AI</option><option>人間 vs 人間</option><option>AI vs AI（観戦）</option></select></div>
+<div class="field" id="hintToggleWrap"><label>盤面ヒントAI <strong id="hintState">ON</strong></label><label style="justify-content:flex-start;gap:9px;font-weight:500"><input type="checkbox" id="hintEnabled" checked> 推奨手を盤面に常時表示</label><div class="sub">人間 vs 人間では先手・後手それぞれのヒントAIを設定できます。</div></div>
+<div class="field"><label>手番</label><select><option>あなたが先手</option><option>あなたが後手</option></select></div>
+<div class="field"><label>AIの棋力 <strong id="rankVal">三段相当</strong></label><input id="rank" type="range" min="1" max="20" value="13"><div class="sub">10級相当 ～ 九段相当（強さ調整のUI。実際の棋力対応はエンジン調整時に実装）</div></div>
+<div class="field"><label>思考時間</label><select><option>標準</option><option>短め</option><option>長め</option><option>無制限</option></select></div>
+<div class="field"><label>AIの指し方</label><select><option>バランス型</option><option>攻撃重視</option><option>守備重視</option><option>指定戦法を優先</option></select></div>
+<h2 style="margin-top:22px">直近の指し手</h2><div class="moves" id="moves"><div class="sub">対局開始後、ここに棋譜が表示されます。</div></div>
+</div>
+</div>
+</section>
+<section id="analysis" class="tabview">
+<div class="layout"><div class="panel"><h2>AI局面解析</h2><div class="info">選択した局面について、候補手・評価値・読み筋・形勢判断を表示する画面です。</div><div class="field"><label>解析深度・思考時間</label><select id="analysisTime"><option value="500">短め（0.5秒）</option><option value="1200" selected>標準（1.2秒）</option><option value="3000">深め（3秒）</option><option value="6000">じっくり（6秒）</option></select></div><div class="field"><label>候補手の表示数</label><select><option>3手</option><option>5手</option><option>10手</option></select></div><button class="btn primary" id="analysisStart">現在局面をAI解析</button><div class="notice" id="engineNotice">先に「AIエンジン接続」を押してください。現在のプロトタイプでは初期局面SFENを解析します。盤面操作・棋譜からの局面反映は次工程です。</div><div class="info" id="engineOutput" style="margin-top:12px;white-space:pre-wrap">解析結果はここに表示されます。</div></div>
+<div class="panel"><h2>形勢グラフ</h2><div class="graph">AIエンジン接続後、各手の評価値を時系列で描画します。</div><h2 style="margin-top:18px">推奨手・読み筋</h2><div class="info">推奨手、評価値、読み筋、最善手・好手・疑問手などの判定をここに表示します。</div></div></div>
+</section>
+<section id="strategy" class="tabview">
+<div class="layout"><div class="panel"><h2>AIの囲いを指定</h2><p class="sub">人間 vs AIなどで使用するAI側の目標囲いを設定します。</p><div class="chips" id="castle"><button class="chip on">指定なし</button><button class="chip">居飛車穴熊</button><button class="chip">矢倉</button><button class="chip">雁木</button><button class="chip">美濃囲い</button><button class="chip">高美濃囲い</button><button class="chip">銀冠</button><button class="chip">船囲い</button><button class="chip">左美濃</button></div><h2 style="margin-top:22px">戦法を指定</h2><div class="chips" id="opening"><button class="chip on">指定なし</button><button class="chip">四間飛車</button><button class="chip">三間飛車</button><button class="chip">中飛車</button><button class="chip">向かい飛車</button><button class="chip">棒銀</button><button class="chip">右四間飛車</button><button class="chip">矢倉</button><button class="chip">角換わり</button><button class="chip">相掛かり</button></div></div>
+<div class="panel"><h2>戦術の優先度</h2><div class="chips" id="tactics"><button class="chip">歩交換</button><button class="chip">垂れ歩</button><button class="chip">たたきの歩</button><button class="chip">両取り</button><button class="chip">継ぎ歩</button><button class="chip">端攻め</button><button class="chip">角交換</button><button class="chip">駒得重視</button><button class="chip">玉の安全重視</button></div><div class="field"><label>指定戦法へのこだわり <strong id="focusVal">70%</strong></label><input type="range" min="0" max="100" value="70" id="focus"></div><div class="info" id="selection">囲い：指定なし<br>戦法：指定なし<br>戦術：未選択</div><button class="btn primary" id="saveStrategy" style="margin-top:12px">設定を保存</button></div></div>
+</section>
+<section id="hints" class="tabview">
+<div class="panel"><h2>人間 vs 人間：ヒントAI設定</h2>
+<div class="info">先手・後手それぞれに専用のヒントAIを設定できます。対局中は手番側の設定に応じた推奨手を盤面上に表示する設計です。</div>
+<div class="field"><label>ヒントAI全体設定</label><label style="justify-content:flex-start;gap:9px;font-weight:500"><input type="checkbox" id="hintPageToggle" checked> ヒントAIを有効にする</label></div>
+<div class="layout" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+<div class="panel" style="background:#f8fafc;box-shadow:none"><h2>▲ 先手のヒントAI</h2>
+<div class="field"><label>ヒントAIのレベル</label><select id="senteLevel"><option>おまかせ</option><option>10級相当</option><option>5級相当</option><option>1級相当</option><option>初段相当</option><option>二段相当</option><option>三段相当</option><option>五段相当</option><option>七段相当</option><option>九段相当</option></select></div>
+<div class="field"><label>戦法</label><select id="senteStyle"><option>おまかせ</option><option>居飛車</option><option>四間飛車</option><option>三間飛車</option><option>中飛車</option><option>向かい飛車</option><option>棒銀</option><option>右四間飛車</option><option>矢倉</option><option>角換わり</option><option>相掛かり</option></select></div>
+<div class="field"><label>囲い</label><select id="senteCastle"><option>おまかせ</option><option>美濃囲い</option><option>高美濃囲い</option><option>銀冠</option><option>居飛車穴熊</option><option>矢倉</option><option>雁木</option><option>船囲い</option><option>左美濃</option></select></div>
+</div>
+<div class="panel" style="background:#f8fafc;box-shadow:none"><h2>△ 後手のヒントAI</h2>
+<div class="field"><label>ヒントAIのレベル</label><select id="goteLevel"><option>おまかせ</option><option>10級相当</option><option>5級相当</option><option>1級相当</option><option>初段相当</option><option>二段相当</option><option>三段相当</option><option>五段相当</option><option>七段相当</option><option>九段相当</option></select></div>
+<div class="field"><label>戦法</label><select id="goteStyle"><option>おまかせ</option><option>居飛車</option><option>四間飛車</option><option>三間飛車</option><option>中飛車</option><option>向かい飛車</option><option>棒銀</option><option>右四間飛車</option><option>矢倉</option><option>角換わり</option><option>相掛かり</option></select></div>
+<div class="field"><label>囲い</label><select id="goteCastle"><option>おまかせ</option><option>美濃囲い</option><option>高美濃囲い</option><option>銀冠</option><option>居飛車穴熊</option><option>矢倉</option><option>雁木</option><option>船囲い</option><option>左美濃</option></select></div>
+</div></div>
+<div class="field"><label>ヒント表示方法</label><select id="hintStyle"><option>推奨元と移動先を矢印・色で表示</option><option>移動先のマスを色で表示</option><option>候補手を複数表示</option></select></div>
+<div class="field"><label>説明文</label><select id="hintExplain"><option>手の理由も表示する</option><option>推奨手だけ表示する</option></select></div>
+<button class="btn primary" id="saveHints">ヒントAI設定を保存</button>
+<div class="notice" id="hintSummary">先手・後手それぞれの設定を保存できます。実際の推奨手の計算と盤面への矢印表示は、将棋エンジン接続後に有効になります。</div>
+</div></section>
+<section id="kifu" class="tabview"><div class="panel"><h2>棋譜管理</h2><div class="controls"><button class="btn">KIF読み込み（次工程）</button><button class="btn">KIF書き出し（次工程）</button><button class="btn">棋譜を保存（次工程）</button></div><div class="info" style="margin-top:14px">棋譜の再生、一手戻る・進む、局面指定、KIF・KI2・CSA形式への対応を実装予定です。</div></div></section>
+</main>
+<script>
+const start=[
+"v香","v桂","v銀","v金","v玉","v金","v銀","v桂","v香",
+"・","v飛","・","・","・","・","・","v角","・",
+"v歩","v歩","v歩","v歩","v歩","v歩","v歩","v歩","v歩",
+"・","・","・","・","・","・","・","・","・",
+"・","・","・","・","・","・","・","・","・",
+"・","・","・","・","・","・","・","・","・",
+"歩","歩","歩","歩","歩","歩","歩","歩","歩",
+"・","角","・","・","・","・","・","飛","・",
+"香","桂","銀","金","王","金","銀","桂","香"];
+let pos=[...start], flipped=false, selected=-1;
+const board=document.getElementById('board');
+function draw(){board.innerHTML='';for(let n=0;n<81;n++){let i=flipped?80-n:n;let cell=document.createElement('div');cell.className='cell'+(selected===i?' selected':'');let p=pos[i];if(p!=='・'){let s=document.createElement('span');s.className='piece'+(p[0]==='v'?' gote':'');s.textContent=p.replace('v','');cell.appendChild(s)}if(n<9){let c=document.createElement('span');c.className='coord';c.textContent=9-(n%9);cell.appendChild(c)}cell.addEventListener('click',()=>{selected=selected===i?-1:i;draw()});board.appendChild(cell)}}
+draw();
+document.getElementById('reset').onclick=()=>{pos=[...start];selected=-1;draw()};
+document.getElementById('flip').onclick=()=>{flipped=!flipped;draw()};
+document.getElementById('rank').oninput=e=>{let n=+e.target.value;document.getElementById('rankVal').textContent=n<=3?'10級相当':n<=6?'5級相当':n<=9?'1級相当':n<=12?'初段相当':n<=15?'三段相当':n<=18?'五段相当':'九段相当'};
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.tabview').forEach(x=>x.classList.remove('show'));document.getElementById(b.dataset.tab).classList.add('show')});
+['castle','opening'].forEach(id=>{document.getElementById(id).querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(id!=='tactics')document.getElementById(id).querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));b.classList.toggle('on');updateSelection()})});
+function updateSelection(){let get=id=>[...document.querySelectorAll('#'+id+' .chip.on')].map(x=>x.textContent).join('、')||'未選択';document.getElementById('selection').innerHTML='囲い：'+get('castle')+'<br>戦法：'+get('opening')}
+document.getElementById('saveStrategy').onclick=()=>{updateSelection();alert('AIの囲い・戦法設定を保存しました。エンジン接続後に指し手へ反映されます。')};
+const hintEnabled=document.getElementById('hintEnabled'), hintPageToggle=document.getElementById('hintPageToggle');
+function setHint(v){hintEnabled.checked=v;hintPageToggle.checked=v;document.getElementById('hintState').textContent=v?'ON':'OFF';document.getElementById('hintSummary').textContent=v?'ヒントAIは有効です。実際の推奨手表示は将棋エンジン接続後に動作します。':'ヒントAIは無効です。盤面への推奨手表示を停止する設定です。'}
+hintEnabled.onchange=e=>setHint(e.target.checked);hintPageToggle.onchange=e=>setHint(e.target.checked);
+document.getElementById('mode').onchange=e=>{document.getElementById('hintToggleWrap').style.opacity=e.target.value==='人間 vs 人間'?'1':'.65'};
+document.getElementById('saveHints').onclick=()=>{let val=id=>document.getElementById(id).value;document.getElementById('hintSummary').textContent='保存内容：先手［'+val('senteLevel')+'／'+val('senteStyle')+'／'+val('senteCastle')+'］、後手［'+val('goteLevel')+'／'+val('goteStyle')+'／'+val('goteCastle')+'］。ヒントAI '+(hintEnabled.checked?'ON':'OFF')+'。実際の推奨手はエンジン接続後に表示されます。'};
+document.getElementById('analyze').onclick=()=>{document.querySelector('[data-tab="analysis"]').click()};
+document.getElementById('analysisStart').onclick=()=>alert('解析エンジンは次の開発工程で接続します。');
+
+// Save user preferences on this device (Safari/iPad local storage).
+(() => {
+  const key='shogiLab.preferences.v1';
+  const ids=['mode','rank','analysisTime','hintEnabled','hintPageToggle','senteLevel','senteStyle','senteCastle','goteLevel','goteStyle','goteCastle','hintStyle','hintExplain','focus'];
+  try {
+    const saved=JSON.parse(localStorage.getItem(key)||'{}');
+    for(const id of ids){const el=document.getElementById(id);if(!el||saved[id]===undefined)continue;if(el.type==='checkbox')el.checked=!!saved[id];else el.value=saved[id];}
+    if(document.getElementById('hintEnabled')){const on=document.getElementById('hintEnabled').checked;document.getElementById('hintPageToggle').checked=on;document.getElementById('hintState').textContent=on?'ON':'OFF';}
+    if(document.getElementById('rank'))document.getElementById('rank').dispatchEvent(new Event('input'));
+  } catch(e) { console.warn('設定の復元をスキップしました',e); }
+  const save=()=>{const data={};for(const id of ids){const el=document.getElementById(id);if(el)data[id]=el.type==='checkbox'?el.checked:el.value;}try{localStorage.setItem(key,JSON.stringify(data));}catch(e){console.warn('設定を保存できません',e);}};
+  for(const id of ids){const el=document.getElementById(id);if(el){el.addEventListener('change',save);el.addEventListener('input',save);}}
+  document.getElementById('saveHints')?.addEventListener('click',save);
+  document.getElementById('saveStrategy')?.addEventListener('click',save);
+})();
+</script>
+
+<script>
+// YaneuraOu WASM / USI browser adapter. Engine assets are copied into /engine by npm postinstall.
+(() => {
+  const START_SFEN = 'lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1';
+  const badge = document.getElementById('engineBadge');
+  const connectButton = document.getElementById('connectEngine');
+  const output = document.getElementById('engineOutput');
+  const notice = document.getElementById('engineNotice');
+  const analyzeButton = document.getElementById('analysisStart');
+  let engine = null;
+  let readyPromise = null;
+  let messageListeners = new Set();
+  let searching = false;
+
+  function setStatus(text, ok=false) {
+    badge.textContent = text;
+    badge.style.borderColor = ok ? '#5b9b75' : '#52647d';
+    badge.style.color = ok ? '#d5f5df' : '#d8e2f0';
+  }
+  function loadScript(src) {
+    return new Promise((resolve,reject) => {
+      if (document.querySelector('script[data-yaneuraou="1"]')) return resolve();
+      const tag=document.createElement('script'); tag.src=src; tag.dataset.yaneuraou='1';
+      tag.onload=resolve; tag.onerror=()=>reject(new Error('エンジンJavaScriptを読み込めません: '+src));
+      document.head.appendChild(tag);
+    });
+  }
+  function waitFor(prefix, command, timeout=20000) {
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{messageListeners.delete(listener);reject(new Error(prefix+' の応答がタイムアウトしました'));},timeout);
+      const listener=line=>{if(line.startsWith(prefix)){clearTimeout(timer);messageListeners.delete(listener);resolve(line);}};
+      messageListeners.add(listener); engine.postMessage(command);
+    });
+  }
+  async function connect() {
+    if (readyPromise) return readyPromise;
+    readyPromise=(async()=>{
+      if (!window.crossOriginIsolated || typeof SharedArrayBuffer==='undefined') {
+        throw new Error('このブラウザでは共有メモリが有効になっていません。HTTPS配信とCOOP/COEPヘッダーが必要です。Safariを最新版に更新して再読み込みしてください。');
+      }
+      setStatus('エンジン読込中…'); connectButton.disabled=true;
+      await loadScript('/engine/yaneuraou.k-p.js');
+      if (typeof window.YaneuraOu_K_P !== 'function') throw new Error('YaneuraOu_K_P が見つかりません。npm installを再実行してください。');
+      engine=await window.YaneuraOu_K_P({
+        locateFile:(file)=>'/engine/'+file,
+        mainScriptUrlOrBlob:'/engine/yaneuraou.k-p.js'
+      });
+      engine.addMessageListener(line=>{
+        for(const listener of [...messageListeners]) listener(line);
+      });
+      await waitFor('usiok','usi',20000);
+      const threads=Math.max(1,Math.min(2,(navigator.hardwareConcurrency||2)-1));
+      engine.postMessage('setoption name USI_Hash value 32');
+      engine.postMessage('setoption name Threads value '+threads);
+      await waitFor('readyok','isready',60000);
+      engine.postMessage('usinewgame');
+      setStatus('やねうら王 接続済み',true);
+      notice.textContent='エンジン接続済み。iPadのメモリ負荷を抑える設定で起動しました。現在は初期局面SFENを解析します。';
+      output.textContent='エンジン準備完了。解析を開始できます。';
+      connectButton.textContent='接続済み';
+      return true;
+    })().catch(err=>{
+      readyPromise=null; engine=null; setStatus('接続失敗');
+      notice.textContent=err.message; connectButton.disabled=false; throw err;
+    });
+    return readyPromise;
+  }
+  function parseInfo(line) {
+    const depth=+(line.match(/\bdepth (\d+)/)||[])[1]||0;
+    const nodes=+(line.match(/\bnodes (\d+)/)||[])[1]||0;
+    const cp=(line.match(/\bscore cp (-?\d+)/)||[])[1];
+    const mate=(line.match(/\bscore mate (-?\d+)/)||[])[1];
+    const pv=(line.match(/\bpv (.+)$/)||[])[1]||'';
+    return {depth,nodes,score:cp!==undefined?(Number(cp)/100).toFixed(2)+'歩':mate!==undefined?'詰み '+mate+'手':'—',pv};
+  }
+  async function analyze() {
+    try {
+      if(searching) return;
+      await connect(); searching=true; analyzeButton.disabled=true;
+      output.textContent='解析中…';
+      const ms=Number(document.getElementById('analysisTime').value||1200);
+      let latest=null;
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{messageListeners.delete(listener);reject(new Error('探索がタイムアウトしました'));},ms+30000);
+        const listener=line=>{
+          if(line.startsWith('info ')&&!line.startsWith('info string')){
+            latest=parseInfo(line);
+            output.textContent='解析中\n深さ：'+latest.depth+'\n評価値：'+latest.score+'\n探索局面数：'+latest.nodes.toLocaleString()+'\n読み筋：'+(latest.pv||'取得中');
+          } else if(line.startsWith('bestmove ')){
+            clearTimeout(timer);messageListeners.delete(listener);
+            const best=line.split(/\s+/)[1];
+            output.textContent='解析完了\n推奨手（USI）：'+best+'\n深さ：'+(latest?.depth||'—')+'\n評価値：'+(latest?.score||'—')+'\n探索局面数：'+(latest?.nodes||0).toLocaleString()+'\n読み筋：'+(latest?.pv||best);
+            resolve();
+          }
+        };
+        messageListeners.add(listener);
+        engine.postMessage('position sfen '+START_SFEN);
+        engine.postMessage('go movetime '+ms);
+      });
+    } catch(err) { output.textContent='解析エラー：'+err.message; }
+    finally { searching=false; analyzeButton.disabled=false; }
+  }
+  connectButton.addEventListener('click',()=>connect().catch(()=>{}));
+  analyzeButton.addEventListener('click',analyze);
+})();
+</script>
+
+</body></html>

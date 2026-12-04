@@ -1,0 +1,9 @@
+{
+  "name": "SHOGI LAB",
+  "short_name": "SHOGI LAB",
+  "lang": "ja",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#17263d"
+}
